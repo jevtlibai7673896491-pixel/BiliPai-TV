@@ -52,7 +52,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           chmod +x gradlew
-          ./gradlew --max-workers=4 :app-tv:assembleRelease :app-tv:testReleaseUnitTest
+          ./gradlew --max-workers=4 :app-tv:assembleRelease :app-tv:testDebugUnitTest
 
       - name: Audit APK TV declarations and Android 11 target
         run: |
@@ -74,7 +74,7 @@ jobs:
             app-tv/build/outputs/apk/release/*.apk
             app-tv/build/outputs/apk/release/SHA256SUMS.txt
             app-tv/build/outputs/apk/release/tv-apk-audit.txt
-            app-tv/build/reports/tests/testReleaseUnitTest/**
-            app-tv/build/test-results/testReleaseUnitTest/**
+            app-tv/build/reports/tests/testDebugUnitTest/**
+            app-tv/build/test-results/testDebugUnitTest/**
           retention-days: 90
           if-no-files-found: error
