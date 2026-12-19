@@ -8,5 +8,5 @@
 - **A6 CI 签名密钥**：发布仓库 secrets 不可用，TvBuild.yml 在运行时生成自签名 keystore 完成 release 签名（可安装、可验证；不用于 Play 分发）。密钥口令仅存在于该次运行环境变量。
 - **A7 `ExpiredTargetSdkVersion` 抑制**：该 lint 检查按 Google Play 上架政策判为 FATAL、会在 release 构建中断，与「目标系统 Android 11」直接冲突；本 APK 为 TV 侧载产物不经 Play，故仅定点关闭此一项，理由写在 `app-tv/build.gradle.kts`。
 - **A8 中文输入路径**：TV 键盘输出拉丁字母/数字，中文依赖 bilibili 联想候选（pinyin→候选）与热词/历史；未内置完整拼音 IME（工程量与词库风险不成比例）。扫码登录承担账号主路径。
-- **A9 单测范围**：CI 运行 `:app-tv:testReleaseUnitTest`（纯 JVM）；androidTest（instrumentation）需模拟器/真机，不在本流水线执行，但随代码同步更新并保持可编译语义。
+- **A9 单测范围**：CI 运行 `:app-tv:testDebugUnitTest`（纯 JVM；AGP 9 默认 `onlyEnableUnitTestForTheTestedBuildType=true`，release 单测任务不存在——首轮构建日志实证）；androidTest（instrumentation）需模拟器/真机，不在本流水线执行，但随代码同步更新并保持可编译语义。
 - **A10 未运行 full lintRelease**：仅依赖 assembleRelease 自带的 lintVital（FATAL 级）与定点抑制；app-tv 无 lint 基线，贸然跑 full lint 可能因历史遗留告警中断且无从区分新旧问题。

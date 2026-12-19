@@ -39,7 +39,7 @@
 
 ## 五、构建与外部证据
 
-- **`.github/workflows/TvBuild.yml`（默认流水线）**：push/手动触发 → Java 21 + Gradle 缓存 → 生成 CI keystore → `./gradlew :app-tv:assembleRelease :app-tv:testReleaseUnitTest` → `scripts/tv_apk_audit.py` 审计产物 → SHA-256 → 上传 `BiliPai-TV-APK` 产物（APK + 审计报告 + 单测报告，保留 90 天）。
+- **`.github/workflows/TvBuild.yml`（默认流水线）**：push/手动触发 → Java 21 + Gradle 缓存 → 生成 CI keystore → `./gradlew :app-tv:assembleRelease :app-tv:testDebugUnitTest（AGP 9 默认只为 tested build type 创建单测任务）` → `scripts/tv_apk_audit.py` 审计产物 → SHA-256 → 上传 `BiliPai-TV-APK` 产物（APK + 审计报告 + 单测报告，保留 90 天）。
 - **`scripts/tv_apk_audit.py`（CI 与本地同源）**：断言 applicationId、min/targetSdk=30、LEANBACK_LAUNCHER 存在且手机 LAUNCHER 不存在、leanback required=true、touchscreen required=false、banner、横屏、singleTask、configChanges、签名可验证；任一失败退出码 1。
 - 旧 `Build.yml` 移除 push 触发（其依赖 FCM 与发布签名 secrets），手机发布保留手动触发。
 
