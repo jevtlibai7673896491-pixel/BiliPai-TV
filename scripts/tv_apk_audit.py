@@ -159,13 +159,32 @@ def audit_with_apkanalyzer(apk: str, audit: Audit) -> None:
     orientation = tv_activity.get(f"{ANDROID_NS}screenOrientation") if tv_activity is not None else None
     launch_mode = tv_activity.get(f"{ANDROID_NS}launchMode") if tv_activity is not None else None
     config_changes = tv_activity.get(f"{ANDROID_NS}configChanges") if tv_activity is not None else None
-    audit.check("activity screenOrientation=landscape", orientation == "landscape", str(orientation))
-    audit.check("activity launchMode=singleTask", launch_mode == "singleTask", str(launch_mode))
+    # 二进制清单中枚举/位掩码以整数落地：landscape=0、singleTask=2、
+    # configChanges 位掩码 keyboard=0x10 | keyboardHidden=0x20 | navigation=0x40 = 0x70。
+    audit.check(
+        "activity screenOrientation=landscape",
+        orientation in ("landscape", "0"),
+        str(orientation),
+    )
+    audit.check(
+        "activity launchMode=singleTask",
+        launch_mode in ("singleTask", "2"),
+        str(launch_mode),
+    )
+
+    def _config_changes_ok(value: str | None) -> bool:
+        if not value:
+            return False
+        text = str(value).strip()
+        try:
+            bits = int(text, 16) if text.lower().startswith("0x") else int(text)
+            return (bits & 0x70) == 0x70
+        except ValueError:
+            return "keyboard" in text and "navigation" in text
+
     audit.check(
         "activity configChanges handles keyboard/navigation (controller reconnect)",
-        bool(config_changes)
-        and "keyboard" in config_changes
-        and "navigation" in config_changes,
+        _config_changes_ok(config_changes),
         str(config_changes),
     )
 
