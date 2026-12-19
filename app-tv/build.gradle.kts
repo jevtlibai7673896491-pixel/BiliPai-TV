@@ -17,8 +17,8 @@ android {
         minSdk = 30
         //noinspection ExpiredTargetSdkVersion
         targetSdk = 30
-        versionCode = 4
-        versionName = "0.14.5-tv"
+        versionCode = 5
+        versionName = "0.14.6-tv"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     // ExpiredTargetSdkVersion 按 Google Play 上架政策判为 FATAL，会在 release lintVital

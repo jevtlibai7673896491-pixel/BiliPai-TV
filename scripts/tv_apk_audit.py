@@ -108,7 +108,7 @@ def audit_with_apkanalyzer(apk: str, audit: Audit) -> None:
     except ET.ParseError:
         # 兜底：无法解析为 XML 时做子串断言（信息量降级但不漏判关键项）。
         audit.check("LEANBACK_LAUNCHER present", "android.intent.category.LEANBACK_LAUNCHER" in manifest_xml)
-        audit.check("phone LAUNCHER removed", not re.search(r"android\.intent\.category\.LAUNCHER\"", manifest_xml))
+        audit.check("phone LAUNCHER present (desktop icon)", bool(re.search(r"android\.intent\.category\.LAUNCHER\"", manifest_xml)))
         audit.check("leanback required=true", "android.software.leanback" in manifest_xml and 'required="true"' in manifest_xml)
         audit.check("touchscreen required=false", "android.hardware.touchscreen" in manifest_xml and 'required="false"' in manifest_xml)
         audit.check("banner declared", "android:banner" in manifest_xml)
@@ -128,7 +128,7 @@ def audit_with_apkanalyzer(apk: str, audit: Audit) -> None:
             if "android.intent.category.LAUNCHER" in categories:
                 phone_launcher = True
     audit.check("LEANBACK_LAUNCHER main entry", leanback)
-    audit.check("phone LAUNCHER category removed (TV-only)", not phone_launcher)
+    audit.check("phone LAUNCHER main entry (desktop icon)", phone_launcher)
 
     # 2) uses-feature 声明
     features = {
@@ -203,7 +203,7 @@ def audit_with_aapt2(apk: str, audit: Audit) -> None:
     audit.check(f"minSdk == {EXPECTED_SDK}", bool(sdk) and sdk.group(1) == EXPECTED_SDK, sdk.group(1) if sdk else "?")
     audit.check(f"targetSdk == {EXPECTED_SDK}", bool(target) and target.group(1) == EXPECTED_SDK, target.group(1) if target else "?")
     audit.check("LEANBACK_LAUNCHER present", "android.intent.category.LEANBACK_LAUNCHER" in tree)
-    audit.check("phone LAUNCHER removed", not re.search(r"category\.LAUNCHER\"", tree))
+    audit.check("phone LAUNCHER present (desktop icon)", bool(re.search(r"category\.LAUNCHER\"", tree)))
     audit.check(
         "leanback required=true",
         "android.software.leanback" in tree and re.search(r"android\.software\.leanback.*?\n.*?required=true", tree, re.S) is not None,

@@ -35,11 +35,12 @@
             android:screenOrientation="landscape"
             android:configChanges="keyboard|keyboardHidden|navigation"
             android:windowSoftInputMode="adjustResize">
-            <!-- TV 版只保留 leanback 启动入口：
-                 手机 LAUNCHER 类目已移除，从清单层面锁定 TV-only 身份。 -->
+            <!-- 双入口：LEANBACK_LAUNCHER 供 TV 桌面收录（leanback required=true
+                 保持 TV-only 身份）；LAUNCHER 供手机桌面显示图标，便于侧载联调。 -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+                <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
     </application>

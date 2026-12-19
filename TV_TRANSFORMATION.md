@@ -9,7 +9,7 @@
 | 项 | 改造前（非 TV 版） | 改造后 |
 | --- | --- | --- |
 | leanback feature | `required=false`（双栖声明，不是 TV 版） | `required=true`（TV-only 身份，手机无该 feature 安装被拒） |
-| 启动入口 | `LEANBACK_LAUNCHER` + 手机 `LAUNCHER` 并存 | 仅 `LEANBACK_LAUNCHER`，手机类目移除 |
+| 启动入口 | `LEANBACK_LAUNCHER` + 手机 `LAUNCHER` 并存 | 双入口并存：TV 桌面走 leanback、手机桌面保留图标（用户实测要求） |
 | 目标系统 | minSdk 26 / targetSdk 37 | **minSdk 30 / targetSdk 30（Android 11）**，compileSdk 37 仅作工具链（官方允许二者解耦） |
 | 启动模式 | default（桌面重进会叠 Activity） | `singleTask` |
 | 控制器重连 | 无声明 | `configChanges="keyboard|keyboardHidden|navigation"`（官方 TV 控制器重连规范） |
@@ -40,7 +40,7 @@
 ## 五、构建与外部证据
 
 - **`.github/workflows/TvBuild.yml`（默认流水线）**：push/手动触发 → Java 21 + Gradle 缓存 → 生成 CI keystore → `./gradlew :app-tv:assembleRelease :app-tv:testDebugUnitTest（AGP 9 默认只为 tested build type 创建单测任务）` → `scripts/tv_apk_audit.py` 审计产物 → SHA-256 → 上传 `BiliPai-TV-APK` 产物（APK + 审计报告 + 单测报告，保留 90 天）。
-- **`scripts/tv_apk_audit.py`（CI 与本地同源）**：断言 applicationId、min/targetSdk=30、LEANBACK_LAUNCHER 存在且手机 LAUNCHER 不存在、leanback required=true、touchscreen required=false、banner、横屏、singleTask、configChanges、签名可验证；任一失败退出码 1。
+- **`scripts/tv_apk_audit.py`（CI 与本地同源）**：断言 applicationId、min/targetSdk=30、LEANBACK_LAUNCHER 与手机 LAUNCHER 双入口并存、leanback required=true、touchscreen required=false、banner、横屏、singleTask、configChanges、签名可验证；任一失败退出码 1。
 - 旧 `Build.yml` 移除 push 触发（其依赖 FCM 与发布签名 secrets），手机发布保留手动触发。
 
 ## 六、与既有 app-tv 模块的关系（不回避）
@@ -55,3 +55,13 @@
 | 2. Android 11 TV 清单齐备 | `tv_apk_audit.py` 全部 PASS（targetSdk/minSdk=30、leanback、banner、遥控导航声明） |
 | 3. 全部内容四维 TV 化 | 本文一~四节，逐条对应 diff；单测 + androidTest 同步更新 |
 | 4. 外部构建证据 | Actions 状态/日志/产物链接 + 工作区落地 APK 文件 |
+
+## 八、启动崩溃修复与双入口恢复（2026-12-19 用户实测反馈）
+
+用户实测两条反馈的处置：
+
+1. **手机桌面无图标**：首版按 TV-only 移除了 `LAUNCHER` 类目。已恢复双类目并存（见 A4 修订），审计脚本与冒烟断言同步改为「双入口都必须可解析」。
+2. **电视端启动即崩**（`Attempt to invoke virtual method 'java.lang.Class java.lang.Object.getClass()' on a null object reference`）：
+   - **根因（字节码级定位）**：`TvApplication.newImageLoader` 中 `getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager` 对平台类型做非空强转，R8 将隐式空检查改写为 `Object.getClass()` 调用——与崩溃消息逐字吻合。首帧图片加载触发该路径；个别电视固件的 `getSystemService` 返回 null 时即在启动时崩溃（标准模拟器上服务存在故不复现）。
+   - **修复**：改为 `as?` 安全转换 + 服务缺失时固定 24MB 缓存上限；`newImageLoader` 整体 try/catch 退回最简加载器；`onCreate` 三段初始化与窗口 insets 初始化逐段 `runCatching` 隔离，失败只降级并写 logcat（`TvApplication`/`TvActivity` 标签），不再杀死进程。
+   - **门禁**：`TvBuild.yml` 新增 `tv-smoke` job——android-tv API 30 模拟器安装、双入口解析断言、启动、进程存活 + `FATAL EXCEPTION` 计数为 0，完整 logcat/截图以 `BiliPai-TV-smoke-evidence` 产物始终上传；R8 `mapping.txt` 一并归档供 retrace。
