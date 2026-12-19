@@ -3,9 +3,22 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <uses-feature android:name="android.software.leanback" android:required="false" />
-    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
-    <uses-feature android:name="android.hardware.camera" android:required="false" />
+
+    <!-- TV 身份（Android 11 / API 30 TV 系统镜像声明 android.software.leanback）：
+         required=true 表示本 APK 为 TV 专用版，不向手机分发；
+         required=false 只是「手机也能装」的双栖声明，正是被替换掉的非 TV 写法。 -->
+    <uses-feature
+        android:name="android.software.leanback"
+        android:required="true" />
+    <!-- 遥控器/方向键是唯一必需输入：无触摸屏的 TV 设备必须可安装（TV 应用认定条件之一）。 -->
+    <uses-feature
+        android:name="android.hardware.touchscreen"
+        android:required="false" />
+    <!-- 扫码登录由手机完成，TV 端不使用摄像头。 -->
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+
     <application
         android:name=".TvApplication"
         android:allowBackup="false"
@@ -18,12 +31,15 @@
         <activity
             android:name=".TvActivity"
             android:exported="true"
+            android:launchMode="singleTask"
             android:screenOrientation="landscape"
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:windowSoftInputMode="adjustResize">
+            <!-- TV 版只保留 leanback 启动入口：
+                 手机 LAUNCHER 类目已移除，从清单层面锁定 TV-only 身份。 -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
-                <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
     </application>

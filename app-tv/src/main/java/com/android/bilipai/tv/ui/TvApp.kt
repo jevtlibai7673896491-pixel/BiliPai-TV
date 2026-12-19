@@ -43,6 +43,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -67,6 +68,9 @@ import com.android.purebilibili.data.model.resolveWatchLaterDisplayProgressState
 import com.android.purebilibili.data.model.response.VideoItem
 import com.android.purebilibili.data.repository.SearchOrder
 import com.android.purebilibili.data.repository.SearchDuration
+
+/** 首页双击返回退出的时间窗口（TV 防误触惯例）。 */
+private const val EXIT_CONFIRM_WINDOW_MS = 2_500L
 
 @Composable
 fun TvApp(viewModel: TvAppViewModel = viewModel()) {
@@ -125,9 +129,43 @@ private fun TvAppContent(state: TvUiState, viewModel: TvAppViewModel) {
     BackHandler(enabled = state.route.screen != TvScreen.Home && state.route.screen != TvScreen.Player) { backFromContent() }
     // 侧栏持有焦点时返回先回到内容（分层返回；后注册的 BackHandler 优先）
     BackHandler(enabled = railHasFocus) { (focusReturn.requester ?: contentFocus).requestFocus() }
+    // TV 退出契约：首页双击返回（2.5s 窗口内）才退出，防遥控误触直接杀应用。
+    val activity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
+    var exitPrompt by remember { mutableStateOf(false) }
+    var exitArmedAt by remember { mutableStateOf(0L) }
+    BackHandler(enabled = state.route.screen == TvScreen.Home && !railHasFocus) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (exitPrompt && now - exitArmedAt <= EXIT_CONFIRM_WINDOW_MS) activity?.finish()
+        else {
+            exitPrompt = true
+            exitArmedAt = now
+        }
+    }
+    LaunchedEffect(exitPrompt, state.route.key) {
+        if (exitPrompt) {
+            kotlinx.coroutines.delay(EXIT_CONFIRM_WINDOW_MS)
+            exitPrompt = false
+        }
+    }
 
     val hazeState = remember { HazeState() }
-    Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
+    Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }
+        // 全局遥控契约：MENU/设置键呼出侧栏、SEARCH 键直达搜索；其余按键不拦截，
+        // 继续下传给焦点组件（弹窗为独立窗口，不受此根级处理器影响）。
+        .onPreviewKeyEvent { event ->
+            if (event.nativeKeyEvent.action != android.view.KeyEvent.ACTION_DOWN) return@onPreviewKeyEvent false
+            when (TvRemoteContract.actionFor(event.nativeKeyEvent.keyCode)) {
+                TvRemoteAction.OpenRail -> {
+                    navigationFocus.requestFocus()
+                    true
+                }
+                TvRemoteAction.OpenSearch -> {
+                    if (state.route.screen != TvScreen.Search) viewModel.navigate(TvRoute(TvScreen.Search), root = true)
+                    true
+                }
+                TvRemoteAction.None -> false
+            }
+        }) {
         CompositionLocalProvider(LocalTvHazeState provides hazeState) {
             // 氛围背景按屏幕取源：首页跟随轮播，详情页用当前视频封面（BV 式），其余页面无背景。
             val backdropUrl = when (state.route.screen) {
@@ -183,9 +221,15 @@ private fun TvAppContent(state: TvUiState, viewModel: TvAppViewModel) {
             }
             }
             val notice = state.notice
-            TvVisibility(notice != null, Modifier.align(Alignment.TopEnd).padding(32.dp).widthIn(max = 360.dp)) {
+            TvVisibility(notice != null, Modifier.align(Alignment.TopEnd).padding(48.dp).widthIn(max = 360.dp)) {
                 Text(notice ?: "", style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.tvGlass(TvUiTokens.shape(ContainerLevel.Card)).padding(16.dp))
+            }
+            // 退出确认提示条（BottomCenter，处于 48dp action-safe 边距内）。
+            TvVisibility(exitPrompt, Modifier.align(Alignment.BottomCenter).padding(bottom = 64.dp)) {
+                Text(stringResource(R.string.tv_exit_confirm), style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.tvGlass(TvUiTokens.shape(ContainerLevel.Card))
+                        .padding(horizontal = 24.dp, vertical = 14.dp))
             }
             state.favoriteFolders?.let { TvFavoriteDialog(it, state.actionBusy, state.favoriteSaved, viewModel::saveFavorites,
                 onDismiss = viewModel::dismissFavorites) }

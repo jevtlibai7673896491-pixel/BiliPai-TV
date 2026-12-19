@@ -9,14 +9,22 @@
 [简体中文](README.md) · [English](README_EN.md)
 
 <img src="https://img.shields.io/badge/Source-0.14.5%20%28686%29-007AFF?style=flat-square" alt="Source 0.14.5 (686)" />
-<img src="https://img.shields.io/badge/Android-8.0%2B-34C759?style=flat-square" alt="Android 8.0+" />
+<img src="https://img.shields.io/badge/Android-11%20TV-34C759?style=flat-square" alt="Android 11 TV" />
 <img src="https://img.shields.io/badge/License-GPLv3-FF3B30?style=flat-square" alt="GPLv3" />
 
 [下载](#下载与安装) · [Wiki](https://github.com/jay3-yy/BiliPai/wiki) · [Telegram 频道](https://t.me/bilipai666) · [Telegram 交流群](https://t.me/bilipai888/1)
 
 </div>
 
-基于 Kotlin 与 Jetpack Compose 打造，支持视频、番剧、直播、动态、消息与离线缓存，适配手机、平板与折叠屏。
+> **当前交付：BiliPai TV（Android 11）**
+>
+> 本仓库已完成整体 TV 化改造，产物为 leanback-only 的 Android TV 应用（`com.android.bilipai.tv`）：
+> min/target SDK 30（Android 11）、清单无手机启动入口、banner / 横屏 / 控制器重连声明齐备；
+> 遥控器全链路交互：D-pad 屏幕键盘搜索（不依赖系统输入法）、MENU 呼出侧栏、SEARCH 直达搜索、
+> 首页双击返回退出、播放器媒体键与 ±30s 快进快退、全局焦点契约、48dp action-safe 布局。
+> 构建见 **TV Build** 工作流（构建 + 单测 + APK 清单审计 + SHA-256 产物）；改造明细 [TV_TRANSFORMATION.md](TV_TRANSFORMATION.md)，假设清单 [assumptions.md](assumptions.md)。
+
+基于 Kotlin 与 Jetpack Compose 打造：手机端支持视频、番剧、直播、动态、消息与离线缓存；TV 端以同一数据层覆盖推荐、热门、分区、关注、搜索、历史、收藏、稍后再看、空间、详情、播放器、评论、登录与设置。
 
 ## 主要功能
 

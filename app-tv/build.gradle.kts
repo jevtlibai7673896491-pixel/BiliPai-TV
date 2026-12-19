@@ -12,11 +12,32 @@ android {
     compileSdk { version = release(37) { minorApiLevel = 0 } }
     defaultConfig {
         applicationId = "com.android.bilipai.tv"
-        minSdk = 26
-        targetSdk = 37
-        versionCode = 3
-        versionName = "0.2.0-beta.1"
+        // TV 版目标系统锁定 Android 11（API 30）：min/target 同为 30，
+        // APK 只面向 Android 11+ 的 TV 设备；compileSdk 仍由工具链决定（见根构建说明）。
+        minSdk = 30
+        //noinspection ExpiredTargetSdkVersion
+        targetSdk = 30
+        versionCode = 4
+        versionName = "0.14.5-tv"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+    // ExpiredTargetSdkVersion 按 Google Play 上架政策判为 FATAL，会在 release lintVital
+    // 中中断构建。本 APK 是 TV 侧载产物、不经 Play 分发，目标系统按任务要求锁定 Android 11，
+    // 故定点关闭该单一检查；其余 lint 门禁保持原样。
+    lint {
+        disable.add("ExpiredTargetSdkVersion")
+    }
+    // CI（TvBuild.yml）注入密钥产出已签名 release 包；本地未配置时回退为未签名包。
+    val tvStoreFile = providers.environmentVariable("BILI_TV_STORE_FILE").orNull
+    signingConfigs {
+        if (tvStoreFile != null) {
+            create("tvRelease") {
+                storeFile = file(tvStoreFile)
+                storePassword = providers.environmentVariable("BILI_TV_STORE_PASSWORD").orNull
+                keyAlias = providers.environmentVariable("BILI_TV_KEY_ALIAS").orNull
+                keyPassword = providers.environmentVariable("BILI_TV_KEY_PASSWORD").orNull
+            }
+        }
     }
     buildFeatures { compose = true }
     compileOptions {
@@ -28,6 +49,7 @@ android {
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("tvRelease")
         }
     }
     packaging {

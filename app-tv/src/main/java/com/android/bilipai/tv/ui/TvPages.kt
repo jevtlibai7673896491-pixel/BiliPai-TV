@@ -41,8 +41,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -64,9 +62,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -92,40 +88,49 @@ internal fun TvSearchInput(state: TvUiState, requester: FocusRequester, onSearch
     val interactive = LocalTvInteractive.current
     var draft by rememberSaveable { mutableStateOf(state.query) }
     val submitFocus = remember { FocusRequester() }
-    val keyboard = LocalSoftwareKeyboardController.current
-    fun submit() { if (interactive && draft.isNotBlank()) { keyboard?.hide(); onSearch(draft) } }
-        LaunchedEffect(requester, interactive) { if (interactive) requester.requestFocus() }
+    var keyboardOpen by rememberSaveable { mutableStateOf(false) }
+    fun submit() {
+        if (interactive && draft.isNotBlank()) {
+            keyboardOpen = false
+            onSearch(draft)
+            requester.requestFocus()
+        }
+    }
+    LaunchedEffect(requester, interactive) { if (interactive) requester.requestFocus() }
     // 实时联想（SearchRepository.getSuggest）：输入防抖 300ms；清空输入回落到历史/热词。
     LaunchedEffect(draft) { kotlinx.coroutines.delay(300); onSuggest(draft) }
+    // TV 版输入契约：Android 11 TV 盒子普遍没有可用系统输入法，确认键改呼自绘 D-pad 键盘；
+    // 返回键收起键盘并把焦点还给输入框（更深的 BackHandler 优先于页面级返回）。
+    BackHandler(enabled = keyboardOpen && interactive) {
+        keyboardOpen = false
+        requester.requestFocus()
+    }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             BasicTextField(value = draft, onValueChange = { draft = it }, singleLine = true,
                 readOnly = !interactive, textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { submit() }),
                 modifier = Modifier.weight(1f).focusRequester(requester).focusProperties { canFocus = interactive }.testTag("tv-search-input")
                     .tvGlass(TvUiTokens.shape(ContainerLevel.Card), sampleBackdrop = false).padding(18.dp)
                     .onPreviewKeyEvent { event ->
                         when (event.nativeKeyEvent.keyCode) {
+                            // 确认键：呼出遥控器屏幕键盘（系统 IME 路径已整体移除）。
                             KeyEvent.KEYCODE_DPAD_CENTER -> {
-                                if (event.nativeKeyEvent.action == KeyEvent.ACTION_UP) keyboard?.show()
+                                if (event.nativeKeyEvent.action == KeyEvent.ACTION_UP && !keyboardOpen) keyboardOpen = true
                                 true
                             }
+                            // 回车：直接提交（外接键盘/测试路径保留）。
                             KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
                                 if (event.nativeKeyEvent.action == KeyEvent.ACTION_UP) submit()
                                 true
                             }
+                            // 方向键下行进提交键（保持原焦点顺序；空白输入直接下传）。
                             KeyEvent.KEYCODE_DPAD_DOWN -> {
-                                if (draft.isBlank()) {
-                                    keyboard?.hide()
-                                    return@onPreviewKeyEvent false
+                                if (draft.isBlank()) false
+                                else {
+                                    if (event.nativeKeyEvent.action == KeyEvent.ACTION_DOWN) submitFocus.requestFocus()
+                                    true
                                 }
-                                if (event.nativeKeyEvent.action == KeyEvent.ACTION_DOWN) {
-                                    keyboard?.hide()
-                                    submitFocus.requestFocus()
-                                }
-                                true
                             }
                             else -> false
                         }
@@ -146,6 +151,14 @@ internal fun TvSearchInput(state: TvUiState, requester: FocusRequester, onSearch
                     }
                 }
             }
+        }
+        if (keyboardOpen && interactive) {
+            // 自绘 D-pad 键盘：字母/数字直接入框，中文走上方联想候选行。
+            TvRemoteKeyboard(
+                onKey = { key -> draft = TvKeyboardLayout.applyKey(draft, key) },
+                onSearch = { submit() },
+                onHide = { keyboardOpen = false; requester.requestFocus() },
+            )
         }
     }
 }

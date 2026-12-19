@@ -1,0 +1,80 @@
+name: TV Build
+
+# TV 版默认流水线：构建 Android 11（API 30）TV APK，执行 app-tv 单元测试，
+# 对产物做清单级 TV 声明审计（leanback / 无手机 LAUNCHER / banner / 目标 SDK / 签名），
+# 并上传带 SHA-256 与审计报告的 APK 产物。
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tv-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-tv:
+    name: BiliPai TV (Android 11)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v6
+
+      # runner 镜像自带 Android SDK；接受许可证后 AGP 按需安装缺失组件（compileSdk 37 等）。
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+
+      - name: Generate TV release keystore
+        run: |
+          keytool -genkeypair -keystore "$RUNNER_TEMP/bilipai-tv.keystore" -alias bilipai-tv \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass bilipai-tv -keypass bilipai-tv \
+            -dname "CN=BiliPai TV, OU=Android TV, O=BiliPai, C=CN"
+          echo "BILI_TV_STORE_FILE=$RUNNER_TEMP/bilipai-tv.keystore" >> "$GITHUB_ENV"
+          echo "BILI_TV_STORE_PASSWORD=bilipai-tv" >> "$GITHUB_ENV"
+          echo "BILI_TV_KEY_ALIAS=bilipai-tv" >> "$GITHUB_ENV"
+          echo "BILI_TV_KEY_PASSWORD=bilipai-tv" >> "$GITHUB_ENV"
+
+      - name: Build TV APK and run unit tests
+        env:
+          # GitHub Packages（Miuix SNAPSHOT）解析需要 token 鉴权，匿名 401。
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --max-workers=4 :app-tv:assembleRelease :app-tv:testReleaseUnitTest
+
+      - name: Audit APK TV declarations and Android 11 target
+        run: |
+          APK=$(ls app-tv/build/outputs/apk/release/*-release.apk | head -n 1)
+          echo "Auditing $APK"
+          python3 scripts/tv_apk_audit.py --apk "$APK" \
+            --report app-tv/build/outputs/apk/release/tv-apk-audit.txt
+
+      - name: Checksum artifacts
+        run: |
+          cd app-tv/build/outputs/apk/release
+          sha256sum ./*.apk | tee SHA256SUMS.txt
+
+      - name: Upload TV APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BiliPai-TV-APK
+          path: |
+            app-tv/build/outputs/apk/release/*.apk
+            app-tv/build/outputs/apk/release/SHA256SUMS.txt
+            app-tv/build/outputs/apk/release/tv-apk-audit.txt
+            app-tv/build/reports/tests/testReleaseUnitTest/**
+            app-tv/build/test-results/testReleaseUnitTest/**
+          retention-days: 90
+          if-no-files-found: error

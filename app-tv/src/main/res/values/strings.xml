@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">BiliPai TV</string>
+    <string name="tv_keyboard_backspace">删除</string>
+    <string name="tv_keyboard_space">空格</string>
+    <string name="tv_keyboard_hide">收起</string>
+    <string name="tv_keyboard_hint">方向键选字 · 确认键输入 · 返回键收起</string>
+    <string name="tv_exit_confirm">再按一次返回键，退出 BiliPai TV</string>
     <string name="tv_hint_long_press_grid_columns">长按 OK 键可调整网格列数</string>
     <string name="tv_error_comments_load">评论加载失败</string>
     <string name="tv_error_replies_load">回复加载失败</string>

@@ -199,6 +199,18 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
                     }
                     true
                 }
+                KeyEvent.KEYCODE_MEDIA_FAST_FORWARD, KeyEvent.KEYCODE_MEDIA_REWIND -> {
+                    // 遥控器快进/快退键：±30s 预览，语义独立于方向键的 ±10s 微调。
+                    if (dialog != null || !state.canSeek || state.durationMs <= 0) false
+                    else {
+                        if (key.action == KeyEvent.ACTION_DOWN) {
+                            pendingSeek = tvSeekTarget(pendingSeek ?: state.positionMs,
+                                if (code == KeyEvent.KEYCODE_MEDIA_REWIND) -30_000 else 30_000, state.durationMs)
+                            controls = true
+                        }
+                        true
+                    }
+                }
                 KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
                     if (dialog != null || !state.canSeek || state.durationMs <= 0 || controls && !seekFocused && pendingSeek == null) false
                     else {

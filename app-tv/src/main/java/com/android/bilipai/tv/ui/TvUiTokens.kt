@@ -26,7 +26,10 @@ internal val LocalTvSimpleEffects = staticCompositionLocalOf { false }
 internal val LocalTvInteractive = staticCompositionLocalOf { true }
 
 internal object TvUiTokens {
-    val pagePadding = AppSpacingTokens.DoubleExtraLarge
+    // 10-foot action-safe 边距：页面级留白从 32dp 升到 48dp（TripleExtraLarge），
+    // 1080p/2x 密度下 48dp ≈ 屏宽 5%，同时覆盖保守 overscan 边界与远距阅读留白，
+    // 是 TV 版与手机版（32dp）在布局层的分界线。
+    val pagePadding = AppSpacingTokens.TripleExtraLarge
     val gridPadding = AppSpacingTokens.Large
     // 密度评审调整(2026-10-03):960dp 窗口按 150dp 最小宽出 4 列(约 160dp/卡),
     // 对齐主流 TV 应用的小卡密度;原 220dp 在同窗口只能出 2 列,过于稀疏。

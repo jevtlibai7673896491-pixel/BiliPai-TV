@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">BiliPai TV</string>
+    <string name="tv_keyboard_backspace">Backspace</string>
+    <string name="tv_keyboard_space">Space</string>
+    <string name="tv_keyboard_hide">Hide</string>
+    <string name="tv_keyboard_hint">D-pad selects · OK types · Back hides</string>
+    <string name="tv_exit_confirm">Press back again to exit BiliPai TV</string>
     <string name="tv_hint_long_press_grid_columns">Long press OK to adjust grid columns</string>
     <string name="tv_error_comments_load">Failed to load comments</string>
     <string name="tv_error_replies_load">Failed to load replies</string>

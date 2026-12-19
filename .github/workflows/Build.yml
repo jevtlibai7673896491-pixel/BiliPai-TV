@@ -1,7 +1,8 @@
 name: Build
 
+# 手机端发布流水线：需要 FCM 与发布签名 secrets，仅保留手动触发。
+# 本仓库默认交付为 TV 版（Android 11），push 构建由 TvBuild.yml 承担。
 on:
-  push:
   workflow_dispatch:
     inputs:
       build_type:

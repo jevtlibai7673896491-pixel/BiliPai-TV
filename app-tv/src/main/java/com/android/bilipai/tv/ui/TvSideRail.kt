@@ -88,7 +88,12 @@ internal fun TvSideRail(
     ) {
         Text("BiliPai TV", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
         Spacer(Modifier.height(6.dp))
-        railMenu.forEach { (screen, titleRes) ->
+        // navigationFocus 必须始终挂在一个真实条目上（rootScreen 不在侧栏清单时兜底挂首页），
+        // 否则全局 MENU 键 requestFocus 会因 requester 未初始化而崩溃。
+        val focusIndex = railMenu.indexOfFirst { (screen, _) ->
+            selectedScreen == screen || screen == TvScreen.Folders && selectedScreen == TvScreen.Favorites
+        }.takeIf { it >= 0 } ?: 0
+        railMenu.forEachIndexed { index, (screen, titleRes) ->
             val title = stringResource(titleRes)
             val selected = selectedScreen == screen ||
                 screen == TvScreen.Folders && selectedScreen == TvScreen.Favorites
@@ -96,7 +101,7 @@ internal fun TvSideRail(
                 selected = selected,
                 onClick = { onNavigate(screen) },
                 modifier = Modifier.fillMaxWidth().testTag("tv-nav-${screen.name}")
-                    .then(if (selected) Modifier.focusRequester(navigationFocus) else Modifier)
+                    .then(if (index == focusIndex) Modifier.focusRequester(navigationFocus) else Modifier)
                     .focusProperties { right = contentFocus },
             ) { Text(if (selected) "• $title" else title) }
         }
